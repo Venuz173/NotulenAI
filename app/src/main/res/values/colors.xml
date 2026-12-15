@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palet biru (mengikuti nuansa geochemsurvey.com) -->
+    <color name="navy">#0B2E59</color>
+    <color name="navy_deep">#081F3D</color>
+    <color name="brand">#176DB5</color>
+    <color name="brand_light">#D9ECF8</color>
+    <color name="cyan">#65D6EA</color>
+    <color name="surface">#F2F9FD</color>
+    <color name="rec_red">#C0392B</color>
+</resources>
