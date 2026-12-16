@@ -287,3 +287,20 @@ fun MenuRow(
 fun openUrl(ctx: Context, url: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
+
+/** Apakah Notulen AI bebas dari penghemat baterai Android (proses AI lebih aman di latar). */
+fun isBatteryUnrestricted(ctx: Context): Boolean =
+    runCatching {
+        (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+    }.getOrDefault(false)
+
+/** Buka halaman info app (berisi pengaturan baterai, termasuk di Xiaomi dan Samsung). */
+fun openBatterySettings(ctx: Context) {
+    val intents = listOf(
+        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")),
+        Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+    )
+    for (i in intents) {
+        if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    }
+}

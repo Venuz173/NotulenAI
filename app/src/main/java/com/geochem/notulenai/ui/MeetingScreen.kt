@@ -56,6 +56,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -112,6 +113,7 @@ import com.geochem.notulenai.core.formatDurationShort
 import com.geochem.notulenai.core.minutesBody
 import com.geochem.notulenai.core.parseMinutes
 import com.geochem.notulenai.core.parseTranscript
+import com.geochem.notulenai.core.ProcessProgress
 import com.geochem.notulenai.core.shortDate
 import com.geochem.notulenai.core.stripCodeFence
 import com.geochem.notulenai.export.Exporter
@@ -139,6 +141,8 @@ fun MeetingScreen(nav: NavController, id: String) {
     val version by app.dataVersion.collectAsState()
     val states by app.processing.states.collectAsState()
     val state = states[id]
+    val partials by app.processing.partials.collectAsState()
+    val partial = partials[id].orEmpty()
 
     var data by remember { mutableStateOf<MeetingData?>(null) }
     var missing by remember { mutableStateOf(false) }
@@ -288,10 +292,26 @@ fun MeetingScreen(nav: NavController, id: String) {
                 Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(24.dp), strong = true).padding(10.dp)) {
                     when {
                         state is ProcessState.Running -> {
-                            Text(state.step, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                            Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(state.step, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                if (state.progress != null) Text(
+                                    "${ProcessProgress.percent(state.progress)}%",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Brand.Blue,
+                                    modifier = Modifier.padding(start = 10.dp),
+                                )
+                            }
                             Spacer(Modifier.height(6.dp))
-                            if (state.progress != null) LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                            else LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (state.progress != null) {
+                                val shown by animateFloatAsState(state.progress, label = "progres")
+                                LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth())
+                            } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(
+                                "Boleh pindah aplikasi atau mematikan layar. Progres juga tampil di notifikasi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Brand.Muted,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                            )
                         }
                         !hasMinutes -> Button(
                             onClick = { requireKey { processSheet = false } },
@@ -451,7 +471,10 @@ fun MeetingScreen(nav: NavController, id: String) {
                     item { GlassCard { MarkdownView(body) } }
                 }
                 else -> if (!hasTranscript) {
-                    if (d.live.any { it.text.isNotBlank() }) {
+                    if (partial.isNotBlank()) {
+                        item { Text("Transkrip sementara (masih diproses)", style = MaterialTheme.typography.titleSmall, color = Brand.Muted) }
+                        items(parseTranscript(partial)) { line -> TranscriptRow(line) { player.seekTo(it, play = true) } }
+                    } else if (d.live.any { it.text.isNotBlank() }) {
                         item { Text("Teks langsung (pratinjau saat merekam)", style = MaterialTheme.typography.titleSmall, color = Brand.Muted) }
                         items(d.live.filter { it.text.isNotBlank() || it.unclear }) { c ->
                             TranscriptRow(com.geochem.notulenai.core.TranscriptLine(c.startMs, null, c.text.ifBlank { "⚠ ${c.note}" })) { player.seekTo(it, play = true) }
@@ -540,8 +563,32 @@ fun MeetingScreen(nav: NavController, id: String) {
     if (state is ProcessState.Failed) AlertDialog(
         onDismissRequest = { app.processing.clear(id) },
         title = { Text("Proses gagal") },
-        text = { BlurBehindDialog(); Text(state.message) },
-        confirmButton = { TextButton(onClick = { app.processing.clear(id) }) { Text("OK") } },
+        text = {
+            BlurBehindDialog()
+            Column {
+                Text(state.message)
+                if (hasTranscript) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Transkrip sudah tersimpan, jadi \"Coba lagi\" langsung menyusun notulen.", style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+                }
+                if (state.network) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Tips: bila sering terputus saat layar mati, atur baterai Notulen AI ke \"Tidak dibatasi\".",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Brand.Muted,
+                    )
+                    TextButton(onClick = { openBatterySettings(ctx) }, contentPadding = PaddingValues(0.dp)) { Text("Buka pengaturan baterai") }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = { app.processing.clear(id) }) { Text("Tutup") } },
+        confirmButton = {
+            TextButton(onClick = {
+                app.processing.clear(id)
+                requireKey { app.processing.retry(id) }
+            }) { Text("Coba lagi") }
+        },
     )
 }
 

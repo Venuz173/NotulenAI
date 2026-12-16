@@ -1,5 +1,19 @@
 # Catatan rilis
 
+## 1.1.1 (16 Desember 2026)
+
+Perbaikan proses AI yang gagal dengan pesan "Tidak ada koneksi internet" pada rapat panjang.
+
+**Diperbaiki**
+- Proses AI kini berjalan sebagai layanan latar depan dengan notifikasi, jadi tetap jalan saat layar mati atau pindah aplikasi.
+- Koneksi yang putus sebentar dicoba ulang otomatis (3 kali). Bila tetap gagal, **Coba lagi** melanjutkan dari tahap terakhir: transkrip yang sudah jadi tidak diulang, dan file yang sudah diunggah ke Gemini dipakai lagi.
+
+**Baru**
+- Persentase progres untuk semua tahap (unggah, transkrip, menyusun notulen), di layar rapat, Beranda, dan notifikasi.
+- Transkrip sementara bisa dibaca di tab Transkrip selagi diproses.
+- Notulen AI muncul di menu **Bagikan** dan **Buka dengan** untuk file audio, misalnya rekaman dari WhatsApp. Beberapa file sekaligus jadi beberapa rapat.
+- Pengaturan → Proses di latar belakang: cek dan buka pengaturan baterai Notulen AI ("Tidak dibatasi").
+
 ## 1.1.0 (15 Desember 2026)
 
 Tampilan dan isi aplikasi dibangun ulang.

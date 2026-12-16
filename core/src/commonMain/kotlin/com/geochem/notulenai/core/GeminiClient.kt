@@ -2,15 +2,18 @@ package com.geochem.notulenai.core
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.readUTF8Line
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -162,16 +165,8 @@ class GeminiClient(
         runCatching { call(HttpMethod.Delete, "$base/v1beta/$name") }
     }
 
-    /** Prompt (+ audio yang sudah diunggah atau audio kecil) -> teks. */
     @OptIn(ExperimentalEncodingApi::class)
-    suspend fun generate(
-        prompt: String,
-        file: UploadedFile? = null,
-        inline: InlineAudio? = null,
-        jsonOutput: Boolean = false,
-        modelOverride: String? = null,
-        retries: Int = 3,
-    ): String {
+    private fun requestBody(prompt: String, file: UploadedFile?, inline: InlineAudio?, jsonOutput: Boolean): String {
         val parts = buildJsonArray {
             add(buildJsonObject { put("text", prompt) })
             if (file != null) add(buildJsonObject {
@@ -187,7 +182,7 @@ class GeminiClient(
                 }
             })
         }
-        val body = buildJsonObject {
+        return buildJsonObject {
             putJsonArray("contents") {
                 add(buildJsonObject {
                     put("role", "user")
@@ -196,9 +191,22 @@ class GeminiClient(
             }
             if (jsonOutput) putJsonObject("generationConfig") { put("responseMimeType", "application/json") }
         }.toString()
-        val useModel = modelOverride?.trim()?.removePrefix("models/")?.ifEmpty { null } ?: model
-        val url = "$base/v1beta/models/$useModel:generateContent"
+    }
 
+    private fun modelFor(modelOverride: String?): String =
+        modelOverride?.trim()?.removePrefix("models/")?.ifEmpty { null } ?: model
+
+    /** Prompt (+ audio yang sudah diunggah atau audio kecil) -> teks. */
+    suspend fun generate(
+        prompt: String,
+        file: UploadedFile? = null,
+        inline: InlineAudio? = null,
+        jsonOutput: Boolean = false,
+        modelOverride: String? = null,
+        retries: Int = 3,
+    ): String {
+        val body = requestBody(prompt, file, inline, jsonOutput)
+        val url = "$base/v1beta/models/${modelFor(modelOverride)}:generateContent"
         var attempt = 0
         while (true) {
             attempt++
@@ -210,6 +218,51 @@ class GeminiClient(
                 delay(15_000L * attempt)
             }
         }
+    }
+
+    /**
+     * Seperti [generate], tetapi jawaban dibaca sedikit demi sedikit (streaming).
+     * [onText] menerima seluruh teks yang sudah masuk sejauh ini, untuk progres dan pratinjau.
+     * Data yang terus mengalir juga membuat koneksi lebih jarang diputus di tengah jalan.
+     */
+    suspend fun generateStream(
+        prompt: String,
+        file: UploadedFile? = null,
+        modelOverride: String? = null,
+        retries: Int = 3,
+        onText: (String) -> Unit = {},
+    ): String {
+        val body = requestBody(prompt, file, null, jsonOutput = false)
+        val url = "$base/v1beta/models/${modelFor(modelOverride)}:streamGenerateContent?alt=sse"
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                return streamOnce(url, body, onText)
+            } catch (e: GeminiException) {
+                val retryable = e.status in setOf(500, 502, 503, 504)
+                if (!retryable || attempt >= retries) throw e
+                delay(15_000L * attempt)
+            }
+        }
+    }
+
+    private suspend fun streamOnce(url: String, body: String, onText: (String) -> Unit): String {
+        val acc = StreamAccumulator()
+        http.prepareRequest(url) {
+            method = HttpMethod.Post
+            header("x-goog-api-key", apiKey)
+            setBody(TextContent(body, ContentType.Application.Json))
+        }.execute { res ->
+            val code = res.status.value
+            if (code !in 200..299) throw GeminiException(errorMessage(code, res.bodyAsText()), code)
+            val ch = res.bodyAsChannel()
+            while (true) {
+                val line = ch.readUTF8Line() ?: break
+                if (acc.feedLine(line)) onText(acc.text)
+            }
+        }
+        return acc.finish()
     }
 
     private fun parseText(res: String): String {

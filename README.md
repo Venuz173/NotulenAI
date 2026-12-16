@@ -25,7 +25,8 @@ AI yang dipakai: **Google Gemini API**, dengan API key gratis dari Google AI Stu
 | Jenis rapat | Buat, ubah warna, hapus. Satu rapat boleh punya beberapa jenis. Beranda bisa disaring per jenis. |
 | Kamus ejaan | Belajar dari koreksi Anda, nama peserta, dan kontak yang Anda pilih. |
 | Bagikan & ekspor | Kirim teks, salin, PDF, Word (.docx), TXT, file rekaman, simpan ke Google Drive. |
-| Impor audio | Proses rekaman dari aplikasi perekam lain atau WhatsApp. |
+| Impor audio | Dari tombol impor, menu **Bagikan** (WhatsApp, File, Telegram), atau **Buka dengan**. Beberapa file sekaligus jadi beberapa rapat. |
+| Proses di latar belakang | Proses AI tetap jalan saat layar mati atau pindah aplikasi, dengan persentase di layar dan notifikasi. Koneksi putus dicoba ulang otomatis; **Coba lagi** melanjutkan dari tahap terakhir. |
 | Tampilan | Tema Glass atau Polos, huruf Inter. |
 | Pembaruan | Versi GitHub memeriksa rilis baru sekali sehari dan bisa memasangnya langsung. |
 

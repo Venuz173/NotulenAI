@@ -191,6 +191,23 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
 
+            SectionLabel("Proses di latar belakang")
+            var unrestricted by remember { mutableStateOf(isBatteryUnrestricted(ctx)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                unrestricted = isBatteryUnrestricted(ctx)
+                onPauseOrDispose { }
+            }
+            GlassCard(onClick = { openBatterySettings(ctx) }) {
+                Text("Baterai Notulen AI", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (unrestricted) "Tidak dibatasi ✓ Proses AI tetap jalan saat layar mati."
+                    else "Masih dibatasi penghemat baterai. Rapat panjang bisa terputus saat layar mati. Ketuk lalu pilih Baterai → \"Tidak dibatasi\".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (unrestricted) Brand.Muted else Brand.Amber,
+                )
+            }
+
             SectionLabel("Tampilan")
             GlassCard {
                 Row(Modifier.fillMaxWidth().clickable { s.setGlass(true) }, verticalAlignment = Alignment.CenterVertically) {

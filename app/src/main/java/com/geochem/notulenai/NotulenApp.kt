@@ -130,8 +130,9 @@ class Settings(context: Context) {
 
 /** Pesan galat yang mudah dipahami. */
 fun friendlyError(e: Throwable): String = when (e) {
-    is UnknownHostException, is ConnectException -> "Tidak ada koneksi internet. Periksa Wi-Fi/data seluler lalu coba lagi."
+    is UnknownHostException, is ConnectException -> "Tidak bisa terhubung ke internet. Periksa Wi-Fi/data seluler lalu tekan \"Coba lagi\"."
     is SocketTimeoutException, is HttpRequestTimeoutException -> "Waktu habis menunggu jawaban. Coba lagi dengan sinyal yang lebih stabil."
+    is java.io.IOException -> "Koneksi internet terputus di tengah proses. Tekan \"Coba lagi\" untuk melanjutkan."
     is GeminiException -> e.message ?: "Terjadi kesalahan pada Gemini."
     else -> "Terjadi kesalahan: ${e.message ?: e.javaClass.simpleName}"
 }

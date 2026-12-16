@@ -109,3 +109,20 @@ data class DictionaryEntry(
 /** Satu potongan teks langsung saat merekam. */
 @Serializable
 data class LiveChunk(val startMs: Long, val text: String, val unclear: Boolean = false, val note: String = "")
+
+/**
+ * Rekaman yang sudah diunggah ke Gemini Files API. Gemini menyimpan file 48 jam,
+ * jadi bila proses gagal di tengah jalan, rekaman tidak perlu diunggah ulang.
+ */
+@Serializable
+data class UploadRef(
+    val name: String,
+    val uri: String,
+    val mimeType: String,
+    val uploadedAtMs: Long,
+    val sizeBytes: Long,
+) {
+    /** Masih bisa dipakai bila umurnya di bawah 46 jam dan ukuran rekaman tidak berubah. */
+    fun usable(nowMs: Long, currentSize: Long): Boolean =
+        currentSize == sizeBytes && nowMs - uploadedAtMs in 0 until 46L * 3600_000L
+}

@@ -121,6 +121,22 @@ class MeetingRepository(val fs: FileSystem, val root: Path) {
     fun saveDictionary(entries: List<DictionaryEntry>) =
         writeAtomic(dictFile, json.encodeToString(ListSerializer(DictionaryEntry.serializer()), entries))
 
+    // --- File audio yang sudah diunggah ke Gemini (dipakai ulang saat "Coba lagi") ---
+
+    private fun uploadRefPath(id: String): Path = folder(id) / "gemini_upload.json"
+
+    fun readUploadRef(id: String): UploadRef? {
+        val p = uploadRefPath(id)
+        if (!fs.exists(p)) return null
+        return runCatching { json.decodeFromString(UploadRef.serializer(), fs.read(p) { readUtf8() }) }.getOrNull()
+    }
+
+    fun writeUploadRef(id: String, ref: UploadRef) = writeAtomic(uploadRefPath(id), json.encodeToString(UploadRef.serializer(), ref))
+
+    fun clearUploadRef(id: String) {
+        runCatching { fs.delete(uploadRefPath(id)) }
+    }
+
     private fun writeAtomic(target: Path, text: String) {
         val parent = target.parent
         if (parent != null) fs.createDirectories(parent)

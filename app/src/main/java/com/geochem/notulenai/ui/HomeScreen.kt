@@ -149,7 +149,7 @@ fun HomeScreen(nav: NavController) {
             Toast.makeText(ctx, "Mengimpor audio…", Toast.LENGTH_SHORT).show()
             scope.launch {
                 try {
-                    val id = withContext(Dispatchers.IO) { importAudio(ctx, uri) }
+                    val id = withContext(Dispatchers.IO) { com.geochem.notulenai.AudioImport.import(ctx, uri) }
                     app.notifyChanged()
                     nav.navigate("meeting/$id")
                 } catch (e: Exception) {
@@ -358,7 +358,7 @@ private fun GroupHeader(name: String, count: Int, color: Color) {
 private fun MeetingCard(m: Meeting, data: HomeData, state: ProcessState?, recording: Boolean, onClick: () -> Unit) {
     val (status, statusColor) = when {
         recording -> "● Sedang direkam" to Brand.Red
-        state is ProcessState.Running -> "Sedang diproses…" to Brand.Blue
+        state is ProcessState.Running -> (state.progress?.let { "Sedang diproses… ${com.geochem.notulenai.core.ProcessProgress.percent(it)}%" } ?: "Sedang diproses…") to Brand.Blue
         m.id in data.minutes -> "✓ Notulen siap" to Brand.Green
         m.id in data.transcripts -> "Transkrip siap" to Brand.Blue
         else -> "Belum diproses" to Brand.Muted
@@ -404,31 +404,3 @@ private fun EmptyState(onRecord: () -> Unit, onImport: () -> Unit) {
     }
 }
 
-/** Salin audio dari penyimpanan HP menjadi rapat baru. */
-private fun importAudio(ctx: Context, uri: Uri): String {
-    val app = NotulenApp.instance
-    var displayName = "audio"
-    ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) displayName = c.getString(0) ?: displayName
-    }
-    val mime = normalizeAudioMime(ctx.contentResolver.getType(uri) ?: "", displayName)
-    var ext = displayName.substringAfterLast('.', "").lowercase()
-    if (ext.isEmpty() || ext.length > 5) ext = extensionForMime(mime)
-    val now = nowStamp()
-    var m = Meeting(
-        id = now.id, date = now.date, startTime = now.time,
-        title = displayName.substringBeforeLast('.').ifBlank { "Rapat impor" },
-        audioFile = "rekaman.$ext", audioMime = mime,
-    )
-    val dest = File(app.repo.audioPath(m).toString())
-    val input = ctx.contentResolver.openInputStream(uri) ?: throw IllegalStateException("File tidak bisa dibuka")
-    input.use { inp -> dest.outputStream().use { out -> inp.copyTo(out) } }
-    runCatching {
-        val r = MediaMetadataRetriever()
-        r.setDataSource(dest.absolutePath)
-        m = m.copy(durationMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
-        r.release()
-    }
-    app.repo.save(m)
-    return m.id
-}

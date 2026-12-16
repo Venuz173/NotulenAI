@@ -189,21 +189,51 @@ Catatan untuk iOS nanti (belum dikerjakan):
 | Jenis rapat | Bisa ditambah, diubah, dihapus; satu rapat boleh beberapa jenis (14 Des 2026). |
 | Pembuat app | "Dibuat oleh Geochem Survey", app untuk umum (14 Des 2026). |
 | Versi web | **Tidak dibuat dan tidak direncanakan** (15 Des 2026). Notulen AI adalah app HP: rilis awal APK Android. |
+| Repo GitHub | `Venuz173/NotulenAI`, publik (15 Des 2026). |
+| Nama paket | `com.geochem.notulenai` (15 Des 2026). Pengguna v1.0 (`com.geochem.notulen`) harus memasang ulang. |
+| Tanda tangan APK | Kunci rilis dibuat dan disimpan di laptop, di luar repo; APK rilis dibangun di laptop (15 Des 2026). |
+| v1.1.0 | Dirilis di GitHub 15 Des 2026. CI (tes `core` + APK debug) aktif. |
 | Persiapan iOS | Logika dipisah ke modul `core` siap-iOS sejak v1.1 (15 Des 2026). Lihat bagian 11. |
 
 ## Perlu keputusan ❓
 
-| Hal | Rekomendasi |
-|---|---|
-| Akun dan nama repo GitHub | Diperlukan untuk alamat cek pembaruan dan tautan di layar Tentang. Sebaiknya akun/organisasi GitHub atas nama Geochem Survey. |
-| Akun Play Console | Organisasi (Geochem Survey, perlu D-U-N-S) atau pribadi (perlu 12 penguji × 14 hari). |
-| Nama paket (`applicationId`) | Saat ini `com.geochem.notulen`. Nama paket tidak bisa diubah setelah terbit di Play dan didaftarkan untuk verifikasi, jadi pastikan sebelum rilis pertama. |
+Tidak ada. Repo, nama paket, dan cara menandatangani APK sudah diputuskan (lihat tabel di atas).
 
 ## Usulan UI yang belum di mockup ⏳
 
 - Kolom isian dengan label mengambang (`TextInputLayout`) di layar Rekam, Pengaturan, dan dialog.
-- Chip cepat untuk catatan notulis: *Keputusan*, *Tindak lanjut*, *PIC*, *Tenggat*.
-- Ikon Material menggantikan karakter Unicode (●, ■, ★, ✨).
-- Pengaturan: tombol tampilkan/sembunyikan API key, pilihan model dari dropdown setelah tes.
-- Progres unggah determinate.
+- ✅ Chip cepat untuk catatan notulis (v1.1).
+- ✅ Ikon Material (v1.1).
+- ✅ Tampilkan/sembunyikan API key dan pilihan model (v1.1).
+- ✅ Progres unggah dalam persen (v1.1).
 - Mode gelap.
+
+## Revisi v1.1.1 ✅
+
+Dikumpulkan 16 Des 2026, lalu dikode dan dirilis sebagai **v1.1.1** pada hari yang sama.
+
+### R1. Proses AI tetap jalan saat layar mati atau pindah aplikasi ✅
+Masalah (dilaporkan 16 Des 2026): rekaman 35 menit sudah lewat tahap transkrip, lalu gagal di "Menyusun notulen…" dengan pesan "Tidak ada koneksi internet". Penyebab paling mungkin: proses berjalan sebagai tugas biasa di dalam app, sehingga Android memutus internetnya saat app ditinggal atau layar mati. Bukan karena saldo atau API key.
+- Proses berjalan sebagai layanan latar depan dengan notifikasi progres.
+- Coba ulang otomatis beberapa kali bila koneksi putus sebentar.
+- Tombol "Coba lagi" di dialog gagal melanjutkan dari tahap terakhir (transkrip yang sudah tersimpan tidak diulang).
+- Petunjuk di app untuk mengatur baterai Notulen AI ke "Tidak dibatasi" (Xiaomi, Samsung, dan lain-lain).
+
+### R2. Persentase progres ✅
+- Satu bar dan satu angka total untuk semua tahap: unggah (pasti), Gemini membaca audio, transkrip, menyusun notulen.
+- Persentase transkrip diperkirakan dari teks yang sudah masuk (Gemini dipanggil secara streaming) dibanding perkiraan panjang dari durasi rekaman (sekitar 120–150 kata per menit). Angka ditahan maksimal 99% sampai selesai.
+- Angka yang sama tampil di notifikasi.
+- Bonus streaming: transkrip bisa dibaca di tab Transkrip selagi diproses, dan koneksi lebih jarang putus.
+
+### R3. Notulen AI muncul di menu "Bagikan" dan "Buka dengan" ✅
+Diminta 16 Des 2026: rekaman suara di WhatsApp (mis. `Voice 261215_101323.m4a`, 67 MB) bisa langsung dikirim ke Notulen AI.
+- Daftarkan app untuk menerima file audio (`ACTION_SEND` dan `ACTION_SEND_MULTIPLE` dengan `audio/*`) supaya muncul di daftar "Bagikan" WhatsApp, File Manager, Telegram, dan lain-lain.
+- Daftarkan app untuk membuka file audio (`ACTION_VIEW` dengan `audio/*`) supaya muncul di "Buka dengan".
+- Saat file diterima: salin ke penyimpanan app, buat rapat baru (judul dari nama file, durasi dibaca otomatis), lalu buka layar rapat. Pengguna mengisi jenis rapat/peserta bila perlu, lalu tekan "Proses dengan AI".
+- Beberapa file sekaligus: masing-masing jadi satu rapat.
+- Yang dipasang di v1.1.1 hanya `audio/*`. File yang dikirim aplikasi lain sebagai `application/octet-stream` atau video belum diterima; tambahkan nanti bila ada laporan.
+- Catatan: di "Buka dengan", pilih "Sekali" (Once). "Selalu" membuat semua audio terbuka di Notulen AI.
+
+### Sisa usulan lama
+- Mode gelap.
+- Kolom isian dengan label mengambang.
