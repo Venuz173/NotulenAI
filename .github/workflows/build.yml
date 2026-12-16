@@ -15,6 +15,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Simpan library Gradle di antara build supaya tidak diunduh ulang
+          # dari Maven Central setiap kali (mencegah error 429 Too Many Requests).
+          cache: gradle
       # Runner ubuntu-latest sudah membawa Android SDK (ANDROID_HOME).
       - name: Test core and build debug APK
         run: |
